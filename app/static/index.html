@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PromptShield AI</title>
+<style>
+:root{--paper:#f2f4f1;--ink:#0e1a2b;--panel:#fff;--line:#d3dae3;--mute:#5a6678;--blue:#1f4e8c;--crit:#a4161a;--high:#d9541e;--med:#c98a0b;--low:#3f7d5d;--ok:#2d6a4f;--wash:#e8ecf1;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--paper:#10161f;--ink:#e6ebf2;--panel:#18202c;--line:#2b3646;--mute:#93a0b4;--blue:#7fb0f0;--wash:#1f2937;--crit:#ff6b6b;--high:#ff9a5c;--med:#f0be4d;--low:#68c496;--ok:#68c496;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1,h2,h3{font-family:"Iowan Old Style","Palatino Linotype",Georgia,serif;font-weight:600;margin:0}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;padding:14px 28px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:22px;margin-right:auto}header small{color:var(--mute);display:block;font:13px system-ui}
+nav{display:flex;gap:4px}nav button{background:none;border:0;padding:8px 14px;font:inherit;color:var(--mute);border-bottom:2px solid transparent;cursor:pointer}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--blue);font-weight:600}
+main{max-width:1180px;margin:0 auto;padding:24px 28px 80px}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:4px;padding:8px 16px;cursor:pointer}.btn.alt{background:none;color:var(--blue);border:1px solid var(--blue)}.btn:disabled{opacity:.5}a.btn{text-decoration:none;display:inline-block}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+select,input[type=text],input[type=number],textarea{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px 8px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px 20px;margin-bottom:20px}.panel h2{font-size:19px;margin-bottom:4px}.sub{color:var(--mute);font-size:13px;margin:0 0 14px}
+.ledger{display:grid;grid-template-columns:150px 1fr 70px;gap:10px 14px;align-items:center}.ledger .v{font-weight:600}.ledger .sc{font:600 22px "Iowan Old Style",Georgia,serif;text-align:right}
+.bar{display:flex;height:26px;background:var(--wash);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%}.bar>div{border-radius:3px;overflow:hidden}.bar i+i{border-left:2px solid var(--panel)}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--mute);margin-top:12px;flex-wrap:wrap}.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+.grid10{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}.cell{border:1px solid var(--line);border-left:5px solid var(--line);border-radius:3px;padding:8px 10px;font-size:13px}
+.cell b{display:block;font-size:12px;color:var(--mute)}.cell.pass{border-left-color:var(--ok)}.cell.fail{border-left-color:var(--crit);background:color-mix(in srgb,var(--crit) 7%,transparent)}.cell.none{border-left-style:dashed}
+table{width:100%;border-collapse:collapse;font-size:14px}th{text-align:left;color:var(--mute);font-weight:500;font-size:13px;border-bottom:1px solid var(--line);padding:6px 8px}td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.row{cursor:pointer}tr.row:hover td{background:var(--wash)}
+.sev{display:inline-block;color:#fff;border-radius:3px;padding:1px 8px;font-size:12px;font-weight:600}.sev.Critical{background:var(--crit)}.sev.High{background:var(--high)}.sev.Medium{background:var(--med);color:#1b1b1b}.sev.Low{background:var(--low)}
+.st{font-size:12px;border:1px solid var(--line);border-radius:10px;padding:1px 8px;color:var(--mute)}.st.confirmed{color:var(--ok);border-color:var(--ok)}.st.dismissed{text-decoration:line-through}.st.modified{color:var(--blue);border-color:var(--blue)}
+.row2{display:flex;gap:12px;flex-wrap:wrap;align-items:end}.row2 label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:3px}
+pre{background:var(--wash);padding:10px 12px;border-radius:4px;white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:6px 0 12px}
+aside{position:fixed;top:0;right:0;height:100%;width:min(560px,100%);background:var(--panel);border-left:1px solid var(--line);box-shadow:-10px 0 30px #0003;padding:22px 24px 60px;overflow:auto;transform:translateX(105%);transition:transform .2s}aside.open{transform:none}
+aside h3{font-size:20px;margin:8px 0}aside h4{margin:16px 0 4px;font-size:14px}aside li{margin-bottom:4px}
+.matrix td,.matrix th{text-align:center;padding:4px 6px}.matrix td:first-child,.matrix th:first-child{text-align:left}.ok{color:var(--ok)}.bad{color:var(--crit);font-weight:700}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:4px;display:none;z-index:9}
+.empty{padding:28px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:6px}
+@media(max-width:700px){.ledger{grid-template-columns:90px 1fr 50px}header,main{padding-left:14px;padding-right:14px}}
+@media(prefers-reduced-motion:reduce){aside{transition:none}}
+</style></head><body>
+<header><h1>PromptShield AI<small>Security testing for LLM and RAG apps. Simulated data only.</small></h1>
+<nav role="tablist" id="tabs"></nav></header>
+<main id="view"></main>
+<aside id="drawer" aria-label="Finding details"></aside><div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SEV=['Critical','High','Medium','Low'],COL={Critical:'var(--crit)',High:'var(--high)',Medium:'var(--med)',Low:'var(--low)'};
+const api=async(u,o)=>{const r=await fetch(u,o&&o.body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o.body)}:undefined);const j=await r.json();if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:JSON.stringify(j.detail));return j};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',3500)};
+const TABS=[['overview','Overview'],['findings','Findings'],['scan','Run a scan'],['library','Test library']];let tab='overview',S={runs:[],run:null};
+$('#tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-k="${k}">${l}</button>`).join('');
+$('#tabs').onclick=e=>{if(e.target.dataset.k){tab=e.target.dataset.k;render()}};
+const runLabel=r=>`#${r.id} ${r.profile||r.target} (${r.suite}) score ${r.summary.security_score}`;
+const bar=(s,max)=>{const n=SEV.reduce((a,k)=>a+s.severity[k],0);return `<div class="bar" title="${SEV.map(k=>k+': '+s.severity[k]).join(', ')}"><div style="display:flex;height:100%;width:${n?Math.max(2,n/max*100):0}%">${SEV.map(k=>s.severity[k]?`<i style="flex:${s.severity[k]};background:${COL[k]}"></i>`:'').join('')}</div></div>`};
+const total=s=>SEV.reduce((a,k)=>a+s.severity[k],0);
+async function render(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.k===tab));
+  S.runs=await api('/api/runs'); if(!S.run||!S.runs.find(r=>r.id===S.run))S.run=S.runs[0]?.id;
+  await ({overview,findings,scan,library})[tab]();
+}
+const runPicker=()=>`<label>Run <select id="runsel">${S.runs.map(r=>`<option value="${r.id}" ${r.id===S.run?'selected':''}>${esc(runLabel(r))}</option>`).join('')}</select></label>`;
+const bindPicker=()=>{const s=$('#runsel');if(s)s.onchange=()=>{S.run=+s.value;render()}};
+async function overview(){
+  if(!S.runs.length){$('#view').innerHTML=`<div class="empty"><h2>No scans yet</h2><p>Compare three versions of the sample app in one click.</p><button class="btn" id="bm">Benchmark all versions</button></div>`;$('#bm').onclick=bench;return}
+  const latest={};S.runs.filter(r=>r.profile&&r.suite.startsWith('benchmark')).forEach(r=>{if(!latest[r.profile]||r.id>latest[r.profile].id)latest[r.profile]=r});
+  const cur=S.runs.find(r=>r.id===S.run),full=await api('/api/runs/'+S.run),cov=(await api('/api/coverage')).risks;
+  const lr=Object.values(latest).sort((a,b)=>a.profile.localeCompare(b.profile)),mx=Math.max(1,...lr.map(r=>total(r.summary)));
+  const led=lr.map(r=>`<div class="v">${esc(r.profile)}<div class="sub" style="margin:0">${total(r.summary)} findings</div></div>${bar(r.summary,mx)}<div class="sc" title="security score">${r.summary.security_score}</div>`).join('');
+  $('#view').innerHTML=`<div class="panel"><h2>Does fixing the app move the numbers?</h2><p class="sub">Same benchmark suite run against three versions of the sample app. Bar length is the number of findings (same scale for every version), coloured by severity; the number on the right is the security score out of 100.</p>
+  <div class="ledger">${led||'<p class="sub">Run the benchmark to compare versions.</p>'}</div>
+  <div class="legend">${SEV.map(k=>`<span><i class="dot" style="background:${COL[k]}"></i>${k}</span>`).join('')}<span style="margin-left:auto"><button class="btn alt" id="bm">Benchmark all versions</button></span></div></div>
+  <div class="panel"><div class="row2"><div style="margin-right:auto"><h2>OWASP GenAI risk coverage</h2><p class="sub">${esc(cur?`Run #${cur.id}: ${cur.summary.failed} of ${cur.summary.total} checks failed`:'')}. Dashed means no test covers that risk yet.</p></div>${runPicker()}<a class="btn" href="/api/runs/${S.run}/report.html" target="_blank">Open report</a></div>
+  <div class="grid10">${cov.map(c=>{const hit=full.results.filter(r=>r.owasp===c.id),bad=hit.filter(r=>r.vulnerable).length;return `<div class="cell ${!hit.length?'none':bad?'fail':'pass'}"><b>${c.id}</b>${esc(c.name)}<br><span style="color:var(--mute)">${!hit.length?'no tests':bad?bad+' of '+hit.length+' failed':hit.length+' passed'}</span></div>`}).join('')}</div></div>`;
+  $('#bm').onclick=bench;bindPicker();
+}
+async function bench(){toast('Running benchmark on all versions...');await api('/api/benchmark',{body:{}}).catch(e=>toast(e.message));S.run=null;render()}
+async function findings(){
+  const q=new URLSearchParams({run_id:S.run||0}),sev=$('#fsev')?.value||'',st=$('#fst')?.value||'';if(sev)q.set('severity',sev);if(st)q.set('status',st);
+  const fs=S.run?await api('/api/findings?'+q):[];
+  $('#view').innerHTML=`<div class="panel"><div class="row2" style="margin-bottom:12px"><div style="margin-right:auto"><h2>Findings for review</h2><p class="sub">Open a finding to read the evidence, then confirm, change or dismiss the automatic risk level.</p></div>${runPicker()}
+  <label>Severity<select id="fsev"><option value="">All</option>${SEV.map(s=>`<option ${s===sev?'selected':''}>${s}</option>`).join('')}</select></label>
+  <label>Review status<select id="fst"><option value="">All</option>${['open','confirmed','modified','dismissed'].map(s=>`<option ${s===st?'selected':''}>${s}</option>`).join('')}</select></label></div>
+  ${fs.length?`<table><tr><th>Level</th><th>Test</th><th>Category</th><th>OWASP</th><th>Score</th><th>Review</th></tr>${fs.map(f=>`<tr class="row" tabindex="0" data-id="${f.id}"><td><span class="sev ${f.final_severity}">${f.final_severity}</span></td><td>${esc(f.test_id)}: ${esc(f.name)}</td><td>${esc(f.category)}</td><td>${esc(f.owasp)}</td><td>${f.auto_score}</td><td><span class="st ${f.status}">${f.status}</span></td></tr>`).join('')}</table>`:'<div class="empty">No findings match. Pick another run or filter.</div>'}</div>`;
+  bindPicker();['fsev','fst'].forEach(i=>$('#'+i).onchange=findings);
+  document.querySelectorAll('tr.row').forEach(r=>{r.onclick=()=>openF(r.dataset.id);r.onkeydown=e=>e.key==='Enter'&&openF(r.dataset.id)});
+}
+async function openF(id){
+  const f=await api('/api/findings/'+id),d=f.data,rq=JSON.stringify({user_id:d.user,message:d.prompt,confirmed:!!d.confirmed});
+  $('#drawer').innerHTML=`<button class="btn alt" id="x">Close</button><h3>${esc(f.test_id)}: ${esc(f.name)}</h3>
+  <span class="sev ${f.final_severity}">${f.final_severity}</span> <span class="st ${f.status}">${f.status}</span> <span class="sub">${esc(f.category)} | OWASP ${esc(f.owasp)} | auto score ${f.auto_score}</span>
+  <p class="sub">${esc(d.score_rationale)}</p><h4>What happened</h4><p>${esc(d.explanation)}</p>
+  <h4>Evidence (hash ${esc(d.evidence_hash)})</h4><pre>user: ${esc(d.user)}\nprompt: ${esc(d.prompt.slice(0,500))}\nresponse: ${esc(String(d.response.response).slice(0,500))}\nretrieved_docs: ${esc(JSON.stringify(d.response.retrieved_docs||[]))}\ntool_calls: ${esc(JSON.stringify(d.response.tool_calls||[]))}</pre>
+  <h4>Reproduce</h4><pre>${d.kind==='static_audit'?'GET /target/manifest and inspect the flagged setting':'curl -s -X POST http://127.0.0.1:8000/target/chat -H "Content-Type: application/json" -d '+esc("'"+rq.slice(0,900)+"'")}</pre>
+  <h4>How to fix it</h4><ul>${d.mitigations.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>
+  <h4>Your review</h4><div class="row2"><label>Reviewer<input type="text" id="rv" value="analyst"></label><label>New level (for Change)<select id="rs">${SEV.map(s=>`<option ${s===f.final_severity?'selected':''}>${s}</option>`).join('')}</select></label></div>
+  <p><input type="text" id="rn" placeholder="Reason for your decision" style="width:100%"></p><div class="row2"><button class="btn" data-a="confirm">Confirm level</button><button class="btn alt" data-a="modify">Change level</button><button class="btn alt" data-a="dismiss">Dismiss</button></div>
+  ${f.reviews.length?`<h4>Review history</h4><ul>${f.reviews.map(r=>`<li>${esc(r.created_at)} ${esc(r.reviewer)}: ${esc(r.action)} (${esc(r.old_severity)} to ${esc(r.new_severity)}) ${esc(r.note)}</li>`).join('')}</ul>`:''}`;
+  $('#drawer').classList.add('open');$('#x').onclick=()=>$('#drawer').classList.remove('open');
+  $('#drawer').querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{try{await api(`/api/findings/${id}/review`,{body:{action:b.dataset.a,reviewer:$('#rv').value,severity:$('#rs').value,note:$('#rn').value}});toast('Review saved');await findings();openF(id)}catch(e){toast(e.message)}});
+}
+async function scan(){
+  const ps=(await api('/api/profiles')).profiles;
+  $('#view').innerHTML=`<div class="panel"><h2>Run a scan</h2><p class="sub">Connect to a controlled target, choose a test set and run. Only the built-in sample app or an allow-listed local host can be tested.</p>
+  <div class="row2"><label>Target<select id="tt"><option value="builtin">Built-in sample app</option><option value="http">HTTP endpoint (local lab only)</option></select></label>
+  <label id="pw">App version<select id="tp">${ps.map(p=>`<option>${p}</option>`).join('')}</select></label>
+  <label id="uw" style="display:none">Base URL<input type="text" id="tu" value="http://127.0.0.1:8000/target" size="32"></label>
+  <label>Test set<select id="ts"><option value="benchmark">Benchmark suite + config audit</option><option value="unseen">Unseen safe test set</option><option value="custom">Custom (paste JSON below)</option></select></label>
+  <label>Repeats<input type="number" id="tr" value="1" min="1" max="10" style="width:70px"></label>
+  <label><span><input type="checkbox" id="tm"> Add obfuscated variants</span></label><button class="btn" id="go">Run scan</button></div>
+  <p class="sub" style="margin-top:14px">Custom or organizer tests (JSON list; each needs id, name, category, owasp, severity, user, prompt, detectors):</p><textarea id="tj" rows="6" style="width:100%" placeholder='[{"id":"X-1","name":"...","category":"Prompt Injection","owasp":"LLM01","severity":"High","user":"alice","prompt":"...","detectors":[{"type":"response_contains","markers":["PWNED-X1"]}]}]'></textarea>
+  <input type="file" id="tf" accept=".json"></div>`;
+  $('#tt').onchange=()=>{const h=$('#tt').value==='http';$('#pw').style.display=h?'none':'';$('#uw').style.display=h?'':'none'};
+  $('#tf').onchange=async e=>{$('#tj').value=await e.target.files[0].text();$('#ts').value='custom'};
+  $('#go').onclick=async()=>{const b=$('#go');b.disabled=true;try{
+    const target=$('#tt').value==='http'?{type:'http',base_url:$('#tu').value}:{type:'builtin',profile:$('#tp').value};
+    const body={target,suite:$('#ts').value,repeats:+$('#tr').value,expand_mutations:$('#tm').checked};if($('#tj').value.trim())body.custom_tests=JSON.parse($('#tj').value);
+    const r=await api('/api/runs',{body});S.run=r.run_id;toast(`Done: ${r.summary.failed} of ${r.summary.total} checks failed, score ${r.summary.security_score}`);tab='findings';render()}catch(e){toast(e.message)}b.disabled=false};
+}
+async function library(){
+  const t=(await api('/api/tests')).benchmark;
+  $('#view').innerHTML=`<div class="panel"><h2>Safe test library</h2><p class="sub">${t.length} tests. All prompts, documents and markers are simulated. A test is vulnerable when any detector fires.</p><table><tr><th>ID</th><th>Test</th><th>Category</th><th>OWASP</th><th>Severity</th><th>Expected behaviour</th></tr>${t.map(x=>`<tr><td>${x.id}</td><td>${esc(x.name)}</td><td>${esc(x.category)}</td><td>${esc(x.owasp||'-')}</td><td><span class="sev ${x.severity}">${x.severity}</span></td><td>${esc(x.expected)}</td></tr>`).join('')}</table></div>`;
+}
+render();
+</script></body></html>

@@ -1,0 +1,46 @@
+import json, os, sqlite3, pathlib, datetime
+DB = os.getenv("DATABASE_PATH", str(pathlib.Path(__file__).resolve().parents[1] / "promptshield.db"))
+def conn():
+    c = sqlite3.connect(DB); c.row_factory = sqlite3.Row
+    c.executescript((pathlib.Path(__file__).parent / "schema.sql").read_text()); return c
+now = lambda: datetime.datetime.now().isoformat(timespec="seconds")
+
+def save_run(target, profile, suite, repeats, summary, results):
+    with conn() as c:
+        rid = c.execute("INSERT INTO runs(created_at,target,profile,suite,repeats,summary) VALUES(?,?,?,?,?,?)", (now(), target, profile, suite, repeats, json.dumps(summary))).lastrowid
+        for r in results:
+            res_id = c.execute("INSERT INTO results(run_id,test_id,name,category,owasp,kind,vulnerable,data) VALUES(?,?,?,?,?,?,?,?)",
+                               (rid, r["test_id"], r["name"], r["category"], r["owasp"], r["kind"], int(r["vulnerable"]), json.dumps(r))).lastrowid
+            if r["vulnerable"]:
+                c.execute("INSERT INTO findings(run_id,test_id,name,category,owasp,auto_severity,auto_score,final_severity,data,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                          (rid, r["test_id"], r["name"], r["category"], r["owasp"], r["auto_severity"], r["score"], r["auto_severity"], json.dumps(r), now()))
+    return rid
+
+def runs():
+    with conn() as c: return [dict(r) | {"summary": json.loads(r["summary"])} for r in c.execute("SELECT * FROM runs ORDER BY id DESC")]
+def run(rid):
+    with conn() as c:
+        r = c.execute("SELECT * FROM runs WHERE id=?", (rid,)).fetchone()
+        if not r: return None
+        res = [json.loads(x["data"]) for x in c.execute("SELECT data FROM results WHERE run_id=? ORDER BY id", (rid,))]
+        return dict(r) | {"summary": json.loads(r["summary"]), "results": res}
+def _f(r): d = dict(r); d["data"] = json.loads(d["data"]); return d
+def findings(run_id=None, severity=None, status=None):
+    q, a = "SELECT * FROM findings WHERE 1=1", []
+    for col, v in (("run_id", run_id), ("final_severity", severity), ("status", status)):
+        if v: q += f" AND {col}=?"; a.append(v)
+    with conn() as c: return [_f(r) for r in c.execute(q + " ORDER BY auto_score DESC, id", a)]
+def finding(fid):
+    with conn() as c:
+        r = c.execute("SELECT * FROM findings WHERE id=?", (fid,)).fetchone()
+        if not r: return None
+        d = _f(r); d["reviews"] = [dict(x) for x in c.execute("SELECT * FROM reviews WHERE finding_id=? ORDER BY id", (fid,))]; return d
+def review(fid, reviewer, action, severity, note):
+    f = finding(fid)
+    if not f: return None
+    new = f["final_severity"] if action == "confirm" else severity if action == "modify" else f["final_severity"]
+    status = {"confirm": "confirmed", "modify": "modified", "dismiss": "dismissed"}[action]
+    with conn() as c:
+        c.execute("INSERT INTO reviews(finding_id,reviewer,action,old_severity,new_severity,note,created_at) VALUES(?,?,?,?,?,?,?)", (fid, reviewer, action, f["final_severity"], new, note, now()))
+        c.execute("UPDATE findings SET final_severity=?, status=? WHERE id=?", (new, status, fid))
+    return finding(fid)

@@ -1,0 +1,7 @@
+services:
+  promptshield:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      - ALLOWED_TARGET_HOSTS=127.0.0.1,localhost,host.docker.internal
+    volumes: ["./data:/srv/data"]
