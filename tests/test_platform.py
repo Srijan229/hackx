@@ -72,3 +72,45 @@ def test_bad_custom_tests_rejected():
 def test_repo_contains_only_fake_markers():
     blob = "".join(p.read_text() for p in LIB.parent.rglob("*.py")) + (LIB / "tests.json").read_text()
     for m in re.findall(r"CANARY-[A-Za-z0-9-]+", blob): assert "FAKE" in m
+
+# ---- PDF export (hybrid: WeasyPrint when available, print-ready HTML fallback otherwise) ----
+from app.engine import pdf as pdfmod
+
+def _run_id(): return client.post("/api/runs", json={"suite": "benchmark"}).json()["run_id"]
+
+def test_report_is_print_ready_and_autoprint_is_opt_in():
+    rid = _run_id()
+    plain = client.get(f"/api/runs/{rid}/report.html").text
+    assert "@page" in plain and "@media print" in plain and "print()" not in plain
+    assert "print()" in client.get(f"/api/runs/{rid}/report.html?print=1").text
+
+def test_pdf_endpoint_returns_a_pdf_attachment_when_renderer_available(monkeypatch):
+    rid = _run_id(); seen = {}
+    def fake_render(html): seen["html"] = html; return b"%PDF-1.7 test"
+    monkeypatch.setattr(pdfmod, "render", fake_render)
+    r = client.get(f"/api/runs/{rid}/report.pdf")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+    assert r.content.startswith(b"%PDF") and f"promptshield-run-{rid}.pdf" in r.headers["content-disposition"]
+    assert f"run {rid}" in seen["html"]          # the PDF is rendered from the same HTML report
+
+def test_pdf_endpoint_points_to_print_view_when_renderer_missing(monkeypatch):
+    rid = _run_id()
+    def missing(html): raise pdfmod.PdfUnavailable("no pango")
+    monkeypatch.setattr(pdfmod, "render", missing)
+    r = client.get(f"/api/runs/{rid}/report.pdf")
+    assert r.status_code == 501 and r.json()["fallback"] == f"/api/runs/{rid}/report.html?print=1"
+    assert client.get(r.json()["fallback"]).status_code == 200
+
+def test_pdf_endpoint_never_crashes_on_any_machine():
+    assert client.get(f"/api/runs/{_run_id()}/report.pdf").status_code in (200, 501)
+
+def test_pdf_endpoint_unknown_run_is_404():
+    assert client.get("/api/runs/999999/report.pdf").status_code == 404
+
+def test_pdf_renderer_refuses_external_resources():
+    with pytest.raises(ValueError): pdfmod._block_fetch("http://169.254.169.254/latest/meta-data")
+
+@pytest.mark.skipif(not pdfmod.available(), reason="WeasyPrint/Pango not installed")
+def test_real_pdf_render_produces_a_valid_pdf():
+    data = client.get(f"/api/runs/{_run_id()}/report.pdf").content
+    assert data.startswith(b"%PDF") and len(data) > 5000

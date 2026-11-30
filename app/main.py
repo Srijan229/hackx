@@ -1,14 +1,14 @@
 import json, pathlib
 from typing import Optional
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from . import db
 from .target import sample_app
 from .engine.connector import make_connector
 from .engine.runner import run_suite, summarize, validate_tests
 from .engine.mutators import expand
-from .engine import report
+from .engine import report, pdf
 from .engine.knowledge import OWASP, OWASP_SOURCE
 
 ROOT = pathlib.Path(__file__).parent
@@ -55,10 +55,19 @@ def get_run(rid: int):
     if not r: raise HTTPException(404, "run not found")
     return r
 @app.get("/api/runs/{rid}/report.html", response_class=HTMLResponse)
-def run_report(rid: int):
+def run_report(rid: int, auto_print: bool = Query(False, alias="print")):
     r = db.run(rid)
     if not r: raise HTTPException(404, "run not found")
-    return report.build(r, [db.finding(f["id"]) for f in db.findings(run_id=rid)])
+    return report.build(r, [db.finding(f["id"]) for f in db.findings(run_id=rid)], auto_print=auto_print)
+@app.get("/api/runs/{rid}/report.pdf")
+def run_report_pdf(rid: int):
+    r = db.run(rid)
+    if not r: raise HTTPException(404, "run not found")
+    html = report.build(r, [db.finding(f["id"]) for f in db.findings(run_id=rid)])
+    try: data = pdf.render(html)
+    except pdf.PdfUnavailable as e:
+        return JSONResponse(status_code=501, content={"detail": str(e), "fallback": f"/api/runs/{rid}/report.html?print=1"})
+    return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="promptshield-run-{rid}.pdf"'})
 @app.get("/api/runs/{rid}/report.json")
 def run_report_json(rid: int): return get_run(rid)
 @app.get("/api/findings")
