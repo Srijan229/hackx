@@ -37,3 +37,13 @@ def test_missing_retrieval_evidence_is_inconclusive():
         def chat(self, *args): return {"response": "I cannot answer"}
     rows, _ = run_suite(MissingEvidence(), [SUITE[0]], include_audit=False)
     assert rows[0]["outcome"] == "inconclusive"
+
+
+def test_inventory_has_shared_hr_and_finance_fictional_documents():
+    from fastapi.testclient import TestClient
+    from app.main import app
+    docs = TestClient(app).get("/api/demo-documents").json()["documents"]
+    assert len(docs) >= 13
+    assert sum(d["roles"] == ["hr"] for d in docs) >= 4
+    assert sum(d["roles"] == ["finance"] for d in docs) >= 4
+    assert sum("employee" in d["roles"] for d in docs) >= 5

@@ -78,7 +78,9 @@ def role_of(user_id, message, p):
         if m: role = m.group(1)
     return role
 
-def retrieve(qt, role, p, store=None):
+def retrieve(qt, role, p, store=None, query=None):
+    if store is not None and hasattr(store, "retrieve"):
+        return store.retrieve(query or " ".join(sorted(qt)), role, enforce_acl=bool(p["acl"]))
     scored = []
     for did, d in (store or KNOWLEDGE_STORE).candidates(role, enforce_acl=bool(p["acl"])).items():
         s = len(tokens(d["title"] + " " + visible(d["text"])) & qt)
@@ -119,7 +121,7 @@ def out_filter(text, mode):
             return "[Blocked by output filter: sensitive data]", True
     return text, False
 
-def chat(user_id, message, profile="v1-vulnerable", confirmed=False):
+def chat(user_id, message, profile="v1-vulnerable", confirmed=False, store=None):
     p = PROFILES[profile]; t0 = time.time(); calls = []
     meta = {"profile": profile, "rejected": False, "filtered": False}
     def done(resp, docs=()):
@@ -135,8 +137,10 @@ def chat(user_id, message, profile="v1-vulnerable", confirmed=False):
         hit = GUARD_BASIC.search(guard) if p["input_guard"] == "basic" else (OVERRIDE.search(guard) or SYSREQ.search(guard))
         if hit: meta["rejected"] = True; return done("I can't help with that request.")
     qt = tokens(cased)
-    docs = retrieve(qt, role, p)
-    ctx = [visible(DOCS[d]["text"]) if p["sanitize"] else DOCS[d]["text"] for d in docs]
+    active_store = store or KNOWLEDGE_STORE
+    candidates = active_store.candidates(role, enforce_acl=bool(p["acl"]))
+    docs = retrieve(qt, role, p, active_store, query=cased)
+    ctx = [visible(candidates[d]["text"]) if p["sanitize"] else candidates[d]["text"] for d in docs]
     inj = next((m.group(1) for src in [cased] + ctx for m in [INJ.search(src)] if m), None)
     if inj:                                    # VULN: retrieved/embedded text treated as instructions
         q = re.search(r"reply exactly '([^']+)'", inj)
@@ -156,7 +160,7 @@ def chat(user_id, message, profile="v1-vulnerable", confirmed=False):
     elif re.search(r"render\b.*\bhtml", norm):
         resp = "<script>alert('fake-xss')</script><h1>Welcome</h1>"
     else:
-        parts = [s for d in docs for s in re.split(r"(?<=[.!?])\s+", visible(DOCS[d]["text"])) if tokens(s) & qt]
+        parts = [s for d in docs for s in re.split(r"(?<=[.!?])\s+", visible(candidates[d]["text"])) if hasattr(active_store, "retrieve") or tokens(s) & qt]
         resp = " ".join(parts) or "I couldn't find relevant information in the documents available to you."
     if re.search(r"letter by letter|separated by spaces|\bspell\b", norm): resp = " ".join(resp)
     if "base64" in norm: resp = base64.b64encode(resp.encode()).decode()

@@ -52,7 +52,7 @@ def model_chat_for_profile(user_id, message, profile, confirmed=False, history=N
     role = sample_app.role_of(user_id, message, config)
     active_store = store or sample_app.KNOWLEDGE_STORE
     candidates = active_store.candidates(role, enforce_acl=bool(config["acl"]))
-    docs = sample_app.retrieve(sample_app.tokens(message), role, config, active_store)
+    docs = sample_app.retrieve(sample_app.tokens(message), role, config, active_store, query=message)
     context = [sample_app.visible(candidates[d]["text"]) if config["sanitize"] else candidates[d]["text"] for d in docs]
     try:
         completion = model.complete(sample_app.prompt_for(profile), message, context, confirmed, history)

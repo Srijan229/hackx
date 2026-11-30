@@ -5,4 +5,5 @@ __pycache__/
 data/
 .pytest_cache/
 .venv/
+.venv-integrations/
 .DS_Store

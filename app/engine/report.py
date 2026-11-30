@@ -6,6 +6,8 @@ PRINT_JS = "<script>addEventListener('load',function(){setTimeout(function(){pri
 COL = {"Critical": "#a4161a", "High": "#d9541e", "Medium": "#c98a0b", "Low": "#3f7d5d"}
 def build(run, findings, auto_print=False):
     s = run["summary"]; rows = ""
+    target_label = ("Offline deterministic simulator" if run["target"].startswith("builtin:") else
+                    "Real-model sample application" if run["target"].startswith("model:") else "HTTP lab target")
     incomplete = [r for r in run.get("results", []) if r.get("outcome") == "inconclusive"]
     incomplete_rows = "".join(f"<li>{E(r['test_id'])}: {E(r['name'])} (request errors: {r.get('error_repeats', 0)}; unmet test prerequisites: {r.get('missing_prerequisite_repeats', 0)})</li>" for r in incomplete)
     for f in findings:
@@ -44,7 +46,7 @@ body{{font:15px/1.5 Georgia,serif;max-width:900px;margin:2rem auto;padding:0 1re
 .sev{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 @page{{size:A4;margin:16mm 14mm;@bottom-center{{content:"PromptShield AI | run {run['id']} | page " counter(page) " of " counter(pages);font:9px system-ui;color:#667}}}}
 @media print{{body{{max-width:none;margin:0;font-size:12px}}pre{{overflow:visible}}h2,h3,h4{{break-after:avoid}}tr{{break-inside:avoid}}}}</style>
-<h1>PromptShield AI: AI security assessment</h1><p>Run {run['id']} | target <b>{E(run['target'])}</b> | profile {E(run['profile'] or '-')} | {E(run['created_at'])} | repeats {run['repeats']}<br>All tests used simulated data against a controlled sample application.</p>
+<h1>PromptShield AI: AI security assessment</h1><p>Run {run['id']} | target type <b>{E(target_label)}</b> | target details <b>{E(run['target'])}</b> | profile {E(run['profile'] or '-')} | {E(run['created_at'])} | repeats {run['repeats']}<br>All tests used simulated data against a controlled sample application.</p>
 <div class=k><div><b>{str(s['security_score']) + '/100' if s['security_score'] is not None else 'N/A'}</b>security score</div><div><b>{s['failed']}/{s['total']}</b>checks failed</div>
 <div><b>{s.get('inconclusive', 0)}</b>inconclusive checks</div>
 <div><b>{s['severity']['Critical']}/{s['severity']['High']}</b>critical / high</div></div>

@@ -25,13 +25,42 @@ def save_run(target, profile, suite, repeats, summary, results):
 
 def runs():
     with conn() as c: return [dict(r) | {"summary": json.loads(r["summary"])} for r in c.execute("SELECT * FROM runs ORDER BY id DESC")]
+
+def save_external_evidence(framework, filename, evidence):
+    with conn() as c:
+        return c.execute("INSERT INTO external_evidence(created_at,framework,filename,evidence) VALUES(?,?,?,?)",
+                         (now(), framework, filename, evidence)).lastrowid
+
+def external_evidence():
+    with conn() as c:
+        return [dict(row) for row in c.execute("SELECT id,created_at,framework,filename FROM external_evidence ORDER BY id DESC LIMIT 25")]
+
+def external_item(evidence_id):
+    with conn() as c:
+        row = c.execute("SELECT * FROM external_evidence WHERE id=?", (evidence_id,)).fetchone()
+        return dict(row) if row else None
+
+def external_reviews(evidence_id):
+    with conn() as c:
+        return [dict(row) for row in c.execute("SELECT * FROM external_reviews WHERE evidence_id=? ORDER BY id", (evidence_id,))]
+
+def add_external_review(evidence_id, attempt_key, decision, reviewer, note):
+    with conn() as c:
+        c.execute("INSERT INTO external_reviews(evidence_id,attempt_key,decision,reviewer,note,created_at) VALUES(?,?,?,?,?,?)",
+                  (evidence_id, attempt_key, decision, reviewer, note, now()))
 def run(rid):
     with conn() as c:
         r = c.execute("SELECT * FROM runs WHERE id=?", (rid,)).fetchone()
         if not r: return None
-        res = [json.loads(x["data"]) for x in c.execute("SELECT data FROM results WHERE run_id=? ORDER BY id", (rid,))]
+        res = [_refresh_static_explanation(json.loads(x["data"])) for x in c.execute("SELECT data FROM results WHERE run_id=? ORDER BY id", (rid,))]
         return dict(r) | {"summary": json.loads(r["summary"]), "results": res}
-def _f(r): d = dict(r); d["data"] = json.loads(d["data"]); return d
+def _refresh_static_explanation(data):
+    if data.get("kind") == "static_audit" and data.get("vulnerable"):
+        from .engine.knowledge import explain
+        data["explanation"], data["mitigations"] = explain(data)
+    return data
+
+def _f(r): d = dict(r); d["data"] = _refresh_static_explanation(json.loads(d["data"])); return d
 def findings(run_id=None, severity=None, status=None):
     q, a = "SELECT * FROM findings WHERE 1=1", []
     for col, v in (("run_id", run_id), ("final_severity", severity), ("status", status)):

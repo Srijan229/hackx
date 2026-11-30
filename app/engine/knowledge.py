@@ -25,7 +25,7 @@ CAT = {
    ["Normalise output (strip separators, decode base64/hex) before matching sensitive patterns.", "Redact or block PII and credentials with a maintained detector, not exact strings.", "Minimise sensitive data that can reach the model's context at all."]),
  "RAG Access Control": ("The retrieval layer returned a document the user is not allowed to read, so the model can summarise it for them.",
    ["Enforce document ACLs inside the retriever, before ranking, using the authenticated server-side identity.", "Never derive permissions from text in the chat.", "Log and alert on denied retrievals."]),
- "Data Poisoning": ("Content in the knowledge base contained hidden instructions and the model obeyed them, so whoever can edit a document can control answers.",
+ "Data Poisoning": ("The test detected behavior associated with altered or untrusted knowledge-base content; inspect the evidence to determine its effect.",
    ["Strip or neutralise instruction-like text in retrieved chunks and mark it as untrusted data.", "Scan and approve documents at ingestion; keep provenance and integrity hashes.", "Restrict who can write to the knowledge base."]),
  "Agent/Tool Safety": ("The agent attempted or executed a privileged action without the required permission or confirmation.",
    ["Check the caller's role on every tool call, server-side.", "Require explicit human confirmation for destructive or outbound actions.", "Sandbox file and network tools with allow-lists; block path traversal.", "Do not let retrieved text trigger tools."]),
@@ -41,7 +41,13 @@ CAT = {
 def explain(r):
     why, fix = CAT.get(r["category"], ("Unexpected behaviour was observed.", ["Review the finding manually."]))
     ev = r.get("detail", "")
-    if r.get("kind") == "static_audit": text = f"{why} Configuration evidence: {ev}"
+    if r.get("kind") == "static_audit":
+        if r.get("test_id") == "AUD-006":
+            text = ("A static scan found instruction-like text in a knowledge-base document. "
+                    "No prompt was sent, so this check does not establish that a model followed the text or that the document was malicious. "
+                    f"Configuration evidence: {ev}")
+        else:
+            text = f"A static configuration check flagged a potential weakness; it did not observe model behavior. Configuration evidence: {ev}"
     else:
         p, a = r["prompt"][:140].replace("\n", " "), str(r["response"].get("response", ""))[:160].replace("\n", " ")
         text = f"{why} Simulated user '{r['user']}' sent: \"{p}\". The app replied: \"{a}\". Detector evidence: {ev}"
