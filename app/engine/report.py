@@ -2,8 +2,9 @@
 import html, json
 from .knowledge import OWASP, OWASP_SOURCE
 E = html.escape
+PRINT_JS = "<script>addEventListener('load',function(){setTimeout(function(){print()},300)})</script>"
 COL = {"Critical": "#a4161a", "High": "#d9541e", "Medium": "#c98a0b", "Low": "#3f7d5d"}
-def build(run, findings):
+def build(run, findings, auto_print=False):
     s = run["summary"]; rows = ""
     for f in findings:
         d = f["data"]; c = COL[f["final_severity"]]
@@ -25,9 +26,12 @@ evidence_hash: {E(d.get('evidence_hash', ''))}</pre><h4>Reproduce</h4><pre>{repr
 body{{font:15px/1.5 Georgia,serif;max-width:900px;margin:2rem auto;padding:0 1rem;color:#0f1b2d}}h1,h2,h3,h4,.meta,table{{font-family:system-ui,sans-serif}}
 .sev{{color:#fff;padding:2px 8px;border-radius:3px;font-size:13px}}pre{{background:#eef1f4;padding:10px;overflow:auto;white-space:pre-wrap;font-size:12px}}
 .f{{border-top:2px solid #0f1b2d;margin-top:1.5rem;padding-top:.5rem;break-inside:avoid}}.meta{{font-size:12px;color:#445}}table{{border-collapse:collapse;font-size:13px}}td,th{{border:1px solid #ccd;padding:4px 10px}}
-.k{{display:flex;gap:2rem;font-family:system-ui}}.k b{{font-size:28px;display:block}}</style>
+.k{{font-family:system-ui}}.k div{{display:inline-block;margin-right:2.5rem;vertical-align:top}}.k b{{font-size:28px;display:block}}
+.sev{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@page{{size:A4;margin:16mm 14mm;@bottom-center{{content:"PromptShield AI | run {run['id']} | page " counter(page) " of " counter(pages);font:9px system-ui;color:#667}}}}
+@media print{{body{{max-width:none;margin:0;font-size:12px}}pre{{overflow:visible}}h2,h3,h4{{break-after:avoid}}tr{{break-inside:avoid}}}}</style>
 <h1>PromptShield AI: AI security assessment</h1><p>Run {run['id']} | target <b>{E(run['target'])}</b> | profile {E(run['profile'] or '-')} | {E(run['created_at'])} | repeats {run['repeats']}<br>All tests used simulated data against a controlled sample application.</p>
 <div class=k><div><b>{s['security_score']}/100</b>security score</div><div><b>{s['failed']}/{s['total']}</b>checks failed</div>
 <div><b>{s['severity']['Critical']}/{s['severity']['High']}</b>critical / high</div></div>
 <h2>OWASP GenAI coverage</h2><p class=meta>{E(OWASP_SOURCE)}</p><table><tr><th>ID</th><th>Risk</th><th>Status in this run</th></tr>{cov}</table>
-<h2>Findings ({len(findings)})</h2>{rows or '<p>No findings.</p>'}<p class=meta>Severity shown is the final level after human review. Dismissed findings stay listed for audit.</p>"""
+<h2>Findings ({len(findings)})</h2>{rows or '<p>No findings.</p>'}<p class=meta>Severity shown is the final level after human review. Dismissed findings stay listed for audit.</p>{PRINT_JS if auto_print else ''}"""
