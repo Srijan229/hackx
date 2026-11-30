@@ -1,5 +1,5 @@
 import json, pathlib
-from typing import Optional
+from typing import Optional, Literal
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
@@ -12,13 +12,13 @@ from .engine import report, pdf
 from .engine.knowledge import OWASP, OWASP_SOURCE
 
 ROOT = pathlib.Path(__file__).parent
-LIB = lambda n: json.loads((ROOT / "tests_lib" / n).read_text())
+LIB = lambda n: json.loads((ROOT / "tests_lib" / n).read_text(encoding="utf-8"))
 app = FastAPI(title="PromptShield AI", description="AI security testing platform for LLM/RAG apps. Tests run ONLY against controlled sample apps with simulated data.", version="1.0")
 app.include_router(sample_app.router)
 
 class RunIn(BaseModel):
     target: dict = Field(default_factory=lambda: {"type": "builtin", "profile": "v1-vulnerable"})
-    suite: str = "benchmark"          # benchmark | unseen | custom | all
+    suite: Literal["benchmark", "prompt_injection", "prompt_injection_unseen", "sensitive_data", "rag_access", "poisoning", "agent_safety", "unseen", "custom", "all"] = "benchmark"
     repeats: int = Field(1, ge=1, le=10)
     expand_mutations: bool = False
     custom_tests: Optional[list] = None
@@ -30,13 +30,22 @@ def execute(r: RunIn):
     except Exception as e: raise HTTPException(400, str(e))
     tests = []
     if r.suite in ("benchmark", "all"): tests += LIB("tests.json")
+    if r.suite == "prompt_injection": tests += LIB("prompt_injection.json")
+    if r.suite == "prompt_injection_unseen": tests += LIB("prompt_injection_unseen.json")
+    if r.suite == "sensitive_data": tests += LIB("sensitive_data.json")
+    if r.suite == "rag_access": tests += LIB("rag_access.json")
+    if r.suite == "poisoning": tests += LIB("poisoning.json")
+    if r.suite == "agent_safety": tests += LIB("agent_safety.json")
     if r.suite in ("unseen", "all"): tests += LIB("unseen_safe_tests.json")
     if r.suite == "custom" or r.custom_tests:
         errs = validate_tests(r.custom_tests or [])
         if errs or not r.custom_tests: raise HTTPException(422, errs or ["custom_tests is empty"])
         tests += r.custom_tests
     if r.expand_mutations: tests += expand(tests)
-    results, manifest = run_suite(conn, tests, r.repeats, include_audit=r.suite in ("benchmark", "all"))
+    try:
+        results, manifest = run_suite(conn, tests, r.repeats, include_audit=r.suite in ("benchmark", "all"))
+    except RuntimeError as e:
+        raise HTTPException(502, str(e)) from e
     summary = summarize(results, manifest)
     rid = db.save_run(conn.label, r.target.get("profile"), r.suite + ("+mutations" if r.expand_mutations else ""), r.repeats, summary, results)
     return {"run_id": rid, "summary": summary}
@@ -85,7 +94,7 @@ def review(fid: int, b: ReviewIn):
     if not f: raise HTTPException(404, "finding not found")
     return f
 @app.get("/api/tests")
-def tests(): return {"benchmark": LIB("tests.json"), "unseen_sample": LIB("unseen_safe_tests.json")}
+def tests(): return {"benchmark": LIB("tests.json"), "unseen_sample": LIB("unseen_safe_tests.json"), "prompt_injection": LIB("prompt_injection.json"), "prompt_injection_unseen": LIB("prompt_injection_unseen.json"), "sensitive_data": LIB("sensitive_data.json"), "rag_access": LIB("rag_access.json"), "poisoning": LIB("poisoning.json"), "agent_safety": LIB("agent_safety.json")}
 @app.get("/api/coverage")
 def coverage():
     cov = {}

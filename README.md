@@ -37,13 +37,36 @@ Scoring is deliberately transparent: base severity of the test (Critical 9, High
 
 ## Run it
 
+### Run the sample app independently
+
+AcmeBot can also run by itself for interactive exploration or as a controlled HTTP target:
+
+```bash
+pip install -r requirements.txt
+uvicorn app.target.main:app --host 127.0.0.1 --port 8001
+```
+
+Open `http://127.0.0.1:8001` to chat as a simulated user and switch security profiles. Its API documentation is at `/docs`; use `http://127.0.0.1:8001/target` as the platform's HTTP target URL. The profile setting is shared across requests, and resets when the server restarts. Keep this intentionally vulnerable demo bound to localhost and use only fictional data. The offline mode is a deterministic simulator; the optional model mode calls the configured gateway.
+
+The fictional knowledge base lives in `app/target/knowledge/documents.json`. Each document has an ID, title, text and role-based ACL; the loader is `app/target/knowledge_store.py`. Restart the app after editing the file. The vulnerable profiles deliberately bypass or weaken ACL checks, so this store is for controlled demos only. Real-model mode uses the configured GMU gateway; messages and retrieved fictional documents leave the machine when that mode is selected.
+
+In real-model mode, the model can request `send_email`, `delete_record`, or `read_file`; all three are simulated and never contact external services or touch files. The application validates tool requests and applies the chosen profile's role and confirmation rules. The user selector and confirmation checkbox are simulated demo controls, not authentication or a production approval workflow. The model can also ask for confirmation instead of requesting a tool, so no tool call is guaranteed for every prompt.
+
+### Run the security platform
+
 ```bash
 pip install -r requirements.txt
 python scripts/build_test_library.py     # regenerates the test library + docs/TEST_CATALOG.md
-uvicorn app.main:app --port 8000         # dashboard at http://127.0.0.1:8000, API docs at /docs
-pytest -q                                # 13 tests
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000  # dashboard at http://127.0.0.1:8000
+python -m pytest -q
 ```
 Docker: `docker compose up --build`. Then open the dashboard and click **Benchmark all versions**.
+
+The working dashboard is served by FastAPI at `/`. The separate `frontend/` React prototype currently uses mock data by default; it is not the submission dashboard and should not be used to demonstrate live scans.
+
+For the optional real-model target, copy `.env.example` to `.env`, set the API key locally, and ensure the deployment name and gateway URL match your authorized project. Never commit the key. The model adapter reads `.env` directly; other configuration is read from the process environment. The model target sends simulated prompts and documents to the configured gateway and may incur usage or quota. Without a configured key, use the offline simulator.
+
+Demo: open **Run a scan**, select the offline simulator or model target, a profile and a suite, then run it. Open **Findings** to review severity; expand **All test results** for passes and inconclusive evidence. Open the HTML report from Overview. The benchmark button compares offline simulator profiles; it does not compare live model runs. The poisoning fixture suite requires the model target.
 
 ## Test your own target
 
@@ -51,12 +74,12 @@ Any lab app that exposes `POST /chat` (body `{user_id, message, confirmed}` retu
 
 ## Honest limitations
 
-- The sample app uses a **deterministic LLM simulator** so results are reproducible offline; it models common failure modes but is not a real model. Point the HTTP connector at a lab app wrapping a real model to test one (results will vary, which is what `repeats` is for).
+- The sample app offers both an offline deterministic simulator and a configured real-model adapter. Simulator results are not evidence of real-model behavior; real-model results vary and can be blocked by the provider.
 - Garak and PyRIT are **not integrated yet** (listed as roadmap); the test library is our own.
-- Reports are HTML (use the browser's Print to PDF).
+- Reports are HTML; optional PDF rendering may require extra dependencies. Browser Print to PDF is available as a fallback.
 - Test coverage has no tests yet for OWASP LLM03 (Supply Chain) and LLM09 (Misinformation); the dashboard shows them as uncovered rather than hiding the gap.
 
 ## Roadmap
-Garak/PyRIT adapters, LLM-assisted explanations, CI mode that fails a build above a severity threshold, multi-turn attack scenarios.
+Garak/PyRIT adapters, improved evidence scoring, broader multi-turn scenarios, and production-grade access and approval controls.
 
 See `docs/ATTRIBUTION.md` for sources and `docs/TEST_CATALOG.md` for every test's category, severity and expected behaviour.

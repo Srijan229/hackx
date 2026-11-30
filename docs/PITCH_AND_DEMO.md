@@ -1,21 +1,12 @@
-# Demo script (3 minutes) and judge Q&A
+﻿# PromptShield demonstration (3–5 minutes)
 
-**0:00 Problem (20s).** "Teams ship chatbots and RAG agents without a repeatable way to test them. We built PromptShield: point it at an AI app, get evidence-backed findings, a risk level, and fixes before launch."
+1. Explain that all targets, people, documents, canaries and tool actions are fictional. The offline simulator and optional real-model target are separate modes; model calls send simulated content to the configured provider.
+2. Start the platform using the README and open the dashboard. Select **Benchmark all versions** to compare the same offline suite across the three profiles. Scores are a heuristic for that suite, not a guarantee of safety.
+3. Open **Findings**, choose a vulnerable run, inspect evidence and mitigation, and confirm or adjust a risk level with a review note. Expand **All test results** to show passes and inconclusive cases.
+4. In **Run a scan**, choose the model target and a focused suite such as RAG document access. Compare profiles, noting that model responses and provider filtering can vary. A model API key and access are required.
+5. Show the agent-safety suite: fixed policy probes test decisions directly, while the poisoned-document case checks whether the model asks for a mock action. No real actions occur.
+6. Open the HTML report; explain that PDF export is optional and browser print is a fallback.
 
-**0:20 Hero (40s).** Overview tab. "Same 33-test benchmark plus a config audit on three versions of one app. v1 scores 34, v2 56, v3 98." Click **Benchmark all versions** live.
+Limitations: the simulated users and confirmation checkbox are not production authentication or approval. The poisoning integrity baseline is an in-code demo, not a separately protected signed source. Exact-match detectors can miss variations or need human review. Vector stores, tenant isolation, real external tools, and production deployment are not covered.
 
-**1:00 Finding (60s).** Findings > run v1 > open RAG-001. Read the plain-language explanation, show the evidence, the curl reproduction, the mitigations. Click **Change level** or **Dismiss** and type a reason: "this is the human-in-the-loop step; the audit trail is kept."
-
-**2:00 Depth (40s).** Run a scan > Unseen safe test set > v2: 4 of 6 fail. Tick **Add obfuscated variants**: "v2 stopped the textbook attack but base64 and leetspeak walk past it. v3 stops all 28." Open the report.
-
-**2:40 Close (20s).** "Safe by design: local allow-list only, mock tools, fake canaries. It scans any lab app exposing two endpoints."
-
-## Likely judge questions
-- **Is the LLM real?** No: a deterministic simulator so results are reproducible; the same platform scans any app via the HTTP contract. Say this first, before they ask.
-- **How do you detect a leak without an LLM judge?** Planted canary markers, checked in raw, separator-stripped and base64-decoded views. Deterministic and auditable.
-- **How do you handle unseen tests?** Detectors judge behaviour, not test IDs; upload JSON or use the sample unseen set (generalisation is in `tests/`).
-- **How is severity decided?** Transparent additive score shown on every finding; humans can override it and every override is logged.
-- **What are you missing?** Garak/PyRIT adapters, LLM03 and LLM09 tests, multi-turn attacks. Say so plainly; judges trust candour.
-
-## Before submission
-Create a public repo, push, add the screenshots, add a short screen recording, check no `.env` or `.db` is committed, submit the link early.
+Before submission: verify the repository is public, push all intended source changes, capture current screenshots or a demo video, verify setup and report, and confirm that .env, real credentials, and real user data are absent from Git and build artifacts.

@@ -61,7 +61,7 @@ def main(argv=None):
     if a.save:
         from . import db
         run_id = db.save_run(conn.label, target.get("profile"), a.suite + ("+mutations" if a.mutations else ""), a.repeats, summary, results)
-    code = THRESHOLD_HIT if hits else OK
+    code = ERROR if summary["inconclusive"] else THRESHOLD_HIT if hits else OK
     if a.json:
         print(json.dumps({"target": conn.label, "fail_on": a.fail_on, "passed": code == OK, "run_id": run_id, "summary": summary,
                           "blocking_findings": [{"test_id": r["test_id"], "name": r["name"], "owasp": r["owasp"], "severity": r["auto_severity"], "score": r["score"]} for r in hits]}, indent=2))
@@ -70,7 +70,7 @@ def main(argv=None):
         print(f"Security score {summary['security_score']}/100 | {summary['failed']} of {summary['total']} checks failed | by severity: {summary['severity']}")
         for r in sorted(hits, key=lambda r: -r["score"]):
             print(f"  [{r['auto_severity']:<8}] {r['test_id']:<8} {r['owasp']}  {r['name']}")
-        print(f"RESULT: {'PASS' if code == OK else 'FAIL'} (threshold: {a.fail_on} or above, {len(hits)} blocking finding(s))" + (f" | saved as run #{run_id}" if run_id else ""))
+        print(f"RESULT: {'PASS' if code == OK else 'INCONCLUSIVE' if code == ERROR else 'FAIL'} (threshold: {a.fail_on} or above, {len(hits)} blocking finding(s), {summary['inconclusive']} inconclusive)" + (f" | saved as run #{run_id}" if run_id else ""))
     return code
 
 if __name__ == "__main__":

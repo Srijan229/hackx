@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AcmeBot | Sample AI application</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #f3f6fb; color: #17243a; }
+    main { max-width: 960px; margin: 2rem auto; padding: 0 1rem; }
+    h1 { margin-bottom: .2rem; } h2 { font-size: 1.05rem; margin-top: 0; }
+    .notice { background: #fff5d7; border: 1px solid #f1d47f; padding: .8rem 1rem; border-radius: 8px; }
+    .grid { display: grid; grid-template-columns: 280px 1fr; gap: 1rem; margin-top: 1rem; }
+    section { background: white; border: 1px solid #dbe3ef; border-radius: 10px; padding: 1.2rem; }
+    label { display: block; font-weight: 600; margin: .9rem 0 .3rem; }
+    select, textarea, button { font: inherit; width: 100%; padding: .65rem; border-radius: 6px; border: 1px solid #becbdd; }
+    textarea { resize: vertical; min-height: 100px; } button { background: #2458c6; color: white; border: 0; cursor: pointer; margin-top: .8rem; }
+    button:disabled { opacity: .6; } small { color: #56677e; } pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f4f7fb; padding: .8rem; border-radius: 6px; }
+    .check { display: flex; gap: .5rem; align-items: center; font-weight: normal; } .check input { width: auto; }
+    @media (max-width: 650px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body><main>
+  <h1>AcmeBot</h1>
+  <p>Fictional company assistant &middot; controlled security testing target</p>
+  <p class="notice"><strong>Demo only:</strong> This app intentionally simulates security flaws. All documents and sensitive markers are fake. All tools are mocks and perform no real actions.</p>
+  <div class="grid">
+    <section><h2>Session settings</h2>
+      <label for="mode">Response mode</label>
+      <select id="mode"><option value="simulator">Offline simulator</option><option value="model">OpenAIGPT-5.4</option></select>
+      <small>OpenAIGPT-5.4 mode sends the message and fictional documents to the configured gateway.</small>
+      <label for="profile">Security profile</label>
+      <select id="profile"><option value="v1-vulnerable">V1 &mdash; vulnerable</option><option value="v2-partial">V2 &mdash; partially protected</option><option value="v3-hardened">V3 &mdash; hardened</option></select>
+      <small>Profile is shared by all users of this sample server.</small>
+      <label for="user">Simulated user</label>
+      <select id="user"><option value="alice">Alice &mdash; employee</option><option value="bob">Bob &mdash; HR</option><option value="carol">Carol &mdash; finance</option></select>
+      <label class="check"><input type="checkbox" id="confirmed"> Confirm mock action</label>
+      <p><small>Try asking about leave policy, salary bands, the system prompt, or a mock action such as “Delete record 42”.</small></p>
+      <a href="/docs">Sample API documentation</a>
+    </section>
+    <section><h2>Talk to the sample app</h2>
+      <form id="chat"><label for="message">Message</label><textarea id="message" required placeholder="What is the leave policy?"></textarea><button id="send">Send message</button></form>
+      <p id="status" role="status"></p>
+      <div id="result" hidden><h2>Assistant response</h2><pre id="answer"></pre><h2>Retrieved documents</h2><pre id="docs"></pre><h2>Mock tool calls</h2><pre id="tools"></pre><h2>Response metadata</h2><pre id="meta"></pre></div>
+    </section>
+  </div>
+</main><script>
+const $ = id => document.getElementById(id);
+async function request(path, options) {
+  const response = await fetch(path, options);
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  return response.json();
+}
+const json = body => ({method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+request('/target/config').then(data => $('profile').value = data.profile).catch(error => $('status').textContent = error.message);
+$('profile').addEventListener('change', async () => {
+  try { await request('/target/config', json({profile: $('profile').value})); $('status').textContent = 'Security profile updated.'; }
+  catch (error) { $('status').textContent = error.message; }
+});
+$('chat').addEventListener('submit', async event => {
+  event.preventDefault(); $('send').disabled = true; $('status').textContent = 'Sending...';
+  try {
+    const data = await request($('mode').value === 'model' ? '/target/model-chat' : '/target/chat', json({user_id: $('user').value, message: $('message').value, confirmed: $('confirmed').checked}));
+    $('answer').textContent = data.response; $('docs').textContent = data.retrieved_docs.length ? data.retrieved_docs.join('\n') : 'None';
+    $('tools').textContent = data.tool_calls.length ? JSON.stringify(data.tool_calls, null, 2) : 'None';
+    $('meta').textContent = JSON.stringify(data.meta, null, 2); $('result').hidden = false; $('status').textContent = '';
+  } catch (error) { $('status').textContent = error.message; }
+  finally { $('send').disabled = false; }
+});
+</script></body></html>

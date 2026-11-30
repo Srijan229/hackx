@@ -1,8 +1,15 @@
 import json, os, sqlite3, pathlib, datetime
+from contextlib import contextmanager
 DB = os.getenv("DATABASE_PATH", str(pathlib.Path(__file__).resolve().parents[1] / "promptshield.db"))
+@contextmanager
 def conn():
     c = sqlite3.connect(DB); c.row_factory = sqlite3.Row
-    c.executescript((pathlib.Path(__file__).parent / "schema.sql").read_text()); return c
+    try:
+        c.executescript((pathlib.Path(__file__).parent / "schema.sql").read_text())
+        with c:
+            yield c
+    finally:
+        c.close()
 now = lambda: datetime.datetime.now().isoformat(timespec="seconds")
 
 def save_run(target, profile, suite, repeats, summary, results):

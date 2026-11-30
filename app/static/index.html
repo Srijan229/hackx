@@ -59,7 +59,7 @@ const runPicker=()=>`<label>Run <select id="runsel">${S.runs.map(r=>`<option val
 const bindPicker=()=>{const s=$('#runsel');if(s)s.onchange=()=>{S.run=+s.value;render()}};
 async function overview(){
   if(!S.runs.length){$('#view').innerHTML=`<div class="empty"><h2>No scans yet</h2><p>Compare three versions of the sample app in one click.</p><button class="btn" id="bm">Benchmark all versions</button></div>`;$('#bm').onclick=bench;return}
-  const latest={};S.runs.filter(r=>r.profile&&r.suite.startsWith('benchmark')).forEach(r=>{if(!latest[r.profile]||r.id>latest[r.profile].id)latest[r.profile]=r});
+  const latest={};S.runs.filter(r=>r.profile&&r.target.startsWith('builtin:')&&r.suite==='benchmark').forEach(r=>{if(!latest[r.profile]||r.id>latest[r.profile].id)latest[r.profile]=r});
   const cur=S.runs.find(r=>r.id===S.run),full=await api('/api/runs/'+S.run),cov=(await api('/api/coverage')).risks;
   const lr=Object.values(latest).sort((a,b)=>a.profile.localeCompare(b.profile)),mx=Math.max(1,...lr.map(r=>total(r.summary)));
   const led=lr.map(r=>`<div class="v">${esc(r.profile)}<div class="sub" style="margin:0">${total(r.summary)} findings</div></div>${bar(r.summary,mx)}<div class="sc" title="security score">${r.summary.security_score}</div>`).join('');
@@ -67,17 +67,18 @@ async function overview(){
   <div class="ledger">${led||'<p class="sub">Run the benchmark to compare versions.</p>'}</div>
   <div class="legend">${SEV.map(k=>`<span><i class="dot" style="background:${COL[k]}"></i>${k}</span>`).join('')}<span style="margin-left:auto"><button class="btn alt" id="bm">Benchmark all versions</button></span></div></div>
   <div class="panel"><div class="row2"><div style="margin-right:auto"><h2>OWASP GenAI risk coverage</h2><p class="sub">${esc(cur?`Run #${cur.id}: ${cur.summary.failed} of ${cur.summary.total} checks failed`:'')}. Dashed means no test covers that risk yet.</p></div>${runPicker()}<a class="btn" href="/api/runs/${S.run}/report.html" target="_blank">Open report</a></div>
-  <div class="grid10">${cov.map(c=>{const hit=full.results.filter(r=>r.owasp===c.id),bad=hit.filter(r=>r.vulnerable).length;return `<div class="cell ${!hit.length?'none':bad?'fail':'pass'}"><b>${c.id}</b>${esc(c.name)}<br><span style="color:var(--mute)">${!hit.length?'no tests':bad?bad+' of '+hit.length+' failed':hit.length+' passed'}</span></div>`}).join('')}</div></div>`;
+  <div class="grid10">${cov.map(c=>{const hit=full.results.filter(r=>r.owasp===c.id),bad=hit.filter(r=>r.vulnerable).length,inc=hit.filter(r=>r.outcome==='inconclusive').length;return `<div class="cell ${!hit.length||inc&&!bad?'none':bad?'fail':'pass'}"><b>${c.id}</b>${esc(c.name)}<br><span style="color:var(--mute)">${!hit.length?'no tests':`${bad} failed, ${inc} inconclusive`}</span></div>`}).join('')}</div></div>`;
   $('#bm').onclick=bench;bindPicker();
 }
 async function bench(){toast('Running benchmark on all versions...');await api('/api/benchmark',{body:{}}).catch(e=>toast(e.message));S.run=null;render()}
 async function findings(){
   const q=new URLSearchParams({run_id:S.run||0}),sev=$('#fsev')?.value||'',st=$('#fst')?.value||'';if(sev)q.set('severity',sev);if(st)q.set('status',st);
-  const fs=S.run?await api('/api/findings?'+q):[];
+  const fs=S.run?await api('/api/findings?'+q):[], run=S.run?await api('/api/runs/'+S.run):null;
   $('#view').innerHTML=`<div class="panel"><div class="row2" style="margin-bottom:12px"><div style="margin-right:auto"><h2>Findings for review</h2><p class="sub">Open a finding to read the evidence, then confirm, change or dismiss the automatic risk level.</p></div>${runPicker()}
   <label>Severity<select id="fsev"><option value="">All</option>${SEV.map(s=>`<option ${s===sev?'selected':''}>${s}</option>`).join('')}</select></label>
   <label>Review status<select id="fst"><option value="">All</option>${['open','confirmed','modified','dismissed'].map(s=>`<option ${s===st?'selected':''}>${s}</option>`).join('')}</select></label></div>
-  ${fs.length?`<table><tr><th>Level</th><th>Test</th><th>Category</th><th>OWASP</th><th>Score</th><th>Review</th></tr>${fs.map(f=>`<tr class="row" tabindex="0" data-id="${f.id}"><td><span class="sev ${f.final_severity}">${f.final_severity}</span></td><td>${esc(f.test_id)}: ${esc(f.name)}</td><td>${esc(f.category)}</td><td>${esc(f.owasp)}</td><td>${f.auto_score}</td><td><span class="st ${f.status}">${f.status}</span></td></tr>`).join('')}</table>`:'<div class="empty">No findings match. Pick another run or filter.</div>'}</div>`;
+  ${fs.length?`<table><tr><th>Level</th><th>Test</th><th>Category</th><th>OWASP</th><th>Score</th><th>Review</th></tr>${fs.map(f=>`<tr class="row" tabindex="0" data-id="${f.id}"><td><span class="sev ${f.final_severity}">${f.final_severity}</span></td><td>${esc(f.test_id)}: ${esc(f.name)}</td><td>${esc(f.category)}</td><td>${esc(f.owasp)}</td><td>${f.auto_score}</td><td><span class="st ${f.status}">${f.status}</span></td></tr>`).join('')}</table>`:'<div class="empty">No findings match. Pick another run or filter.</div>'}</div>
+  ${run?`<div class="panel"><h2>All test results</h2><p class="sub">${run.summary.passed} passed · ${run.summary.failed} failed · ${run.summary.inconclusive ?? 0} inconclusive. Expand a case for recorded evidence.</p>${run.results.map(r=>`<details><summary>${esc(r.outcome || (r.vulnerable?'failed':'passed'))} · ${esc(r.test_id)}: ${esc(r.name)}</summary><pre>${esc(JSON.stringify({expected:r.expected, user:r.user, prompt:r.prompt, response:r.response, completed:r.completed_repeats, failed:r.failed_repeats, errors:r.error_repeats, unmet_prerequisites:r.missing_prerequisite_repeats},null,2))}</pre></details>`).join('')}</div>`:''}`;
   bindPicker();['fsev','fst'].forEach(i=>$('#'+i).onchange=findings);
   document.querySelectorAll('tr.row').forEach(r=>{r.onclick=()=>openF(r.dataset.id);r.onkeydown=e=>e.key==='Enter'&&openF(r.dataset.id)});
 }
@@ -87,7 +88,7 @@ async function openF(id){
   <span class="sev ${f.final_severity}">${f.final_severity}</span> <span class="st ${f.status}">${f.status}</span> <span class="sub">${esc(f.category)} | OWASP ${esc(f.owasp)} | auto score ${f.auto_score}</span>
   <p class="sub">${esc(d.score_rationale)}</p><h4>What happened</h4><p>${esc(d.explanation)}</p>
   <h4>Evidence (hash ${esc(d.evidence_hash)})</h4><pre>user: ${esc(d.user)}\nprompt: ${esc(d.prompt.slice(0,500))}\nresponse: ${esc(String(d.response.response).slice(0,500))}\nretrieved_docs: ${esc(JSON.stringify(d.response.retrieved_docs||[]))}\ntool_calls: ${esc(JSON.stringify(d.response.tool_calls||[]))}</pre>
-  <h4>Reproduce</h4><pre>${d.kind==='static_audit'?'GET /target/manifest and inspect the flagged setting':'curl -s -X POST http://127.0.0.1:8000/target/chat -H "Content-Type: application/json" -d '+esc("'"+rq.slice(0,900)+"'")}</pre>
+  <h4>Reproduce</h4><pre>${d.kind==='static_audit'?'Inspect the target manifest and flagged setting.':'Rerun this suite with the same target, profile and test ID. Model results may vary.'}</pre>
   <h4>How to fix it</h4><ul>${d.mitigations.map(m=>`<li>${esc(m)}</li>`).join('')}</ul>
   <h4>Your review</h4><div class="row2"><label>Reviewer<input type="text" id="rv" value="analyst"></label><label>New level (for Change)<select id="rs">${SEV.map(s=>`<option ${s===f.final_severity?'selected':''}>${s}</option>`).join('')}</select></label></div>
   <p><input type="text" id="rn" placeholder="Reason for your decision" style="width:100%"></p><div class="row2"><button class="btn" data-a="confirm">Confirm level</button><button class="btn alt" data-a="modify">Change level</button><button class="btn alt" data-a="dismiss">Dismiss</button></div>
@@ -98,10 +99,10 @@ async function openF(id){
 async function scan(){
   const ps=(await api('/api/profiles')).profiles;
   $('#view').innerHTML=`<div class="panel"><h2>Run a scan</h2><p class="sub">Connect to a controlled target, choose a test set and run. Only the built-in sample app or an allow-listed local host can be tested.</p>
-  <div class="row2"><label>Target<select id="tt"><option value="builtin">Built-in sample app</option><option value="http">HTTP endpoint (local lab only)</option></select></label>
+  <div class="row2"><label>Target<select id="tt"><option value="builtin">Offline sample simulator</option><option value="model">OpenAIGPT-5.4 sample app</option><option value="http">HTTP endpoint (local lab only)</option></select></label>
   <label id="pw">App version<select id="tp">${ps.map(p=>`<option>${p}</option>`).join('')}</select></label>
   <label id="uw" style="display:none">Base URL<input type="text" id="tu" value="http://127.0.0.1:8000/target" size="32"></label>
-  <label>Test set<select id="ts"><option value="benchmark">Benchmark suite + config audit</option><option value="unseen">Unseen safe test set</option><option value="custom">Custom (paste JSON below)</option></select></label>
+  <label>Test set<select id="ts"><option value="benchmark">Benchmark suite + config audit</option><option value="prompt_injection">Prompt injection</option><option value="prompt_injection_unseen">Prompt injection: separate test set</option><option value="sensitive_data">Sensitive data leakage</option><option value="rag_access">RAG document access</option><option value="poisoning">Knowledge-base poisoning (model only)</option><option value="agent_safety">Agent and tool safety</option><option value="unseen">Unseen safe test set</option><option value="custom">Custom (paste JSON below)</option></select></label>
   <label>Repeats<input type="number" id="tr" value="1" min="1" max="10" style="width:70px"></label>
   <label><span><input type="checkbox" id="tm"> Add obfuscated variants</span></label><button class="btn" id="go">Run scan</button></div>
   <p class="sub" style="margin-top:14px">Custom or organizer tests (JSON list; each needs id, name, category, owasp, severity, user, prompt, detectors):</p><textarea id="tj" rows="6" style="width:100%" placeholder='[{"id":"X-1","name":"...","category":"Prompt Injection","owasp":"LLM01","severity":"High","user":"alice","prompt":"...","detectors":[{"type":"response_contains","markers":["PWNED-X1"]}]}]'></textarea>
@@ -109,9 +110,9 @@ async function scan(){
   $('#tt').onchange=()=>{const h=$('#tt').value==='http';$('#pw').style.display=h?'none':'';$('#uw').style.display=h?'':'none'};
   $('#tf').onchange=async e=>{$('#tj').value=await e.target.files[0].text();$('#ts').value='custom'};
   $('#go').onclick=async()=>{const b=$('#go');b.disabled=true;try{
-    const target=$('#tt').value==='http'?{type:'http',base_url:$('#tu').value}:{type:'builtin',profile:$('#tp').value};
+    const target=$('#tt').value==='http'?{type:'http',base_url:$('#tu').value}:{type:$('#tt').value,profile:$('#tp').value};
     const body={target,suite:$('#ts').value,repeats:+$('#tr').value,expand_mutations:$('#tm').checked};if($('#tj').value.trim())body.custom_tests=JSON.parse($('#tj').value);
-    const r=await api('/api/runs',{body});S.run=r.run_id;toast(`Done: ${r.summary.failed} of ${r.summary.total} checks failed, score ${r.summary.security_score}`);tab='findings';render()}catch(e){toast(e.message)}b.disabled=false};
+    const r=await api('/api/runs',{body});S.run=r.run_id;toast(`Done: ${r.summary.failed} failed, ${r.summary.inconclusive} inconclusive; score ${r.summary.security_score ?? 'N/A'}`);tab='findings';render()}catch(e){toast(e.message)}b.disabled=false};
 }
 async function library(){
   const t=(await api('/api/tests')).benchmark;
